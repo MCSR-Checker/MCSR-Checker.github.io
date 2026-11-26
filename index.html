@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCSR-Checker – Minecraft Speedrun Verification</title>
+<meta name="description" content="Paste a YouTube or Twitch link and get a Minecraft speedrun independently verified.">
+<meta name="color-scheme" content="dark">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111418;
+    --slab: #1b2027;
+    --slab-2: #242b35;
+    --well: #0b0e12;
+    --edge-lo: #05070a;
+    --edge-hi: #3f4958;
+    --text: #e9ecf1;
+    --muted: #8b94a3;
+    --lapis: #3a63f0;
+    --lapis-hi: #86a0ff;
+    --lapis-lo: #1a3496;
+    --gold: #f5c542;
+    --redstone: #ff5a5f;
+    --display: "Arial Black", "Segoe UI Black", "Helvetica Neue", Arial, sans-serif;
+    --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--body);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px 20px 96px;
+    position: relative;
+    background-image:
+      linear-gradient(rgba(255,255,255,.028) 2px, transparent 2px),
+      linear-gradient(90deg, rgba(255,255,255,.028) 2px, transparent 2px);
+    background-size: 32px 32px;
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 35%, var(--bg) 88%);
+  }
+  .hero > * { position: relative; }
+
+  nav { position: absolute; top: 0; left: 0; right: 0; padding: 22px 28px; z-index: 2; }
+  .brand {
+    display: inline-flex; align-items: center; gap: 12px;
+    font-family: var(--display); font-size: 1.05rem; letter-spacing: -.02em;
+    text-decoration: none; color: var(--text);
+  }
+  .logo {
+    width: 24px; height: 24px; background: var(--lapis);
+    border: 3px solid; border-color: var(--lapis-hi) var(--lapis-lo) var(--lapis-lo) var(--lapis-hi);
+    box-shadow: 3px 3px 0 #000;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 900;
+    font-size: clamp(2.6rem, 8.5vw, 5.8rem);
+    letter-spacing: -.045em; line-height: 1; text-align: center;
+    text-shadow: 5px 5px 0 #000;
+    margin-bottom: 52px;
+  }
+
+  /* ---------- Search (inventory-slot style) ---------- */
+  .search-wrap { width: 100%; max-width: 780px; }
+  .search {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--well);
+    border: 4px solid; border-color: var(--edge-lo) var(--edge-hi) var(--edge-hi) var(--edge-lo);
+    padding: 8px 8px 8px 20px;
+    box-shadow: 0 0 0 4px #000, 10px 10px 0 4px rgba(0,0,0,.5);
+    transition: box-shadow .15s;
+  }
+  .search:focus-within { box-shadow: 0 0 0 4px var(--lapis), 10px 10px 0 4px rgba(0,0,0,.5); }
+  .search.invalid { box-shadow: 0 0 0 4px var(--redstone), 10px 10px 0 4px rgba(0,0,0,.5); animation: shake .3s; }
+  @keyframes shake { 25% { transform: translateX(-6px);} 75% { transform: translateX(6px);} }
+  .search input {
+    flex: 1; min-width: 0; background: none; border: 0; outline: 0;
+    color: var(--text); font-family: var(--mono); font-size: 1.2rem; padding: 18px 0;
+  }
+  .search input::placeholder { color: var(--muted); font-family: var(--body); }
+
+  .btn {
+    display: inline-block; text-decoration: none; text-align: center;
+    cursor: pointer; font-family: var(--display); font-size: 1rem; letter-spacing: -.01em;
+    color: #fff; background: var(--lapis);
+    border: 4px solid; border-color: var(--lapis-hi) var(--lapis-lo) var(--lapis-lo) var(--lapis-hi);
+    padding: 14px 28px;
+    text-shadow: 2px 2px 0 rgba(0,0,0,.45);
+  }
+  .btn:hover { background: #4a73ff; }
+  .btn:active { border-color: var(--lapis-lo) var(--lapis-hi) var(--lapis-hi) var(--lapis-lo); transform: translateY(2px); }
+  .btn:disabled { opacity: .55; cursor: wait; }
+  .btn.ghost {
+    background: var(--slab-2); text-shadow: none; color: var(--text);
+    border-color: var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);
+  }
+  .btn.ghost:hover { background: #2d3541; }
+  .btn.ghost:active { border-color: var(--edge-lo) var(--edge-hi) var(--edge-hi) var(--edge-lo); }
+
+  .error { color: var(--redstone); text-align: center; margin-top: 22px; min-height: 1.4em; font-size: .95rem; }
+
+  /* page-load: one stepped drop-in */
+  .hero h1, .search-wrap { animation: drop .45s steps(5) both; }
+  .search-wrap { animation-delay: .12s; }
+  @keyframes drop { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- Result panels ---------- */
+  .panel {
+    display: none; margin-top: 18px;
+    background: var(--slab);
+    border: 4px solid; border-color: var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);
+    padding: 24px;
+  }
+  .panel.show { display: block; }
+  .panel h2 { font-family: var(--display); font-size: 1.3rem; letter-spacing: -.02em; margin-bottom: 8px; }
+  .panel p { color: var(--muted); }
+  .panel p b { color: var(--text); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px;
+    font-family: var(--mono); font-size: .8rem; padding: 3px 10px;
+    background: var(--well); color: var(--muted);
+    border: 2px solid var(--edge-lo);
+  }
+  .chip i { width: 8px; height: 8px; background: var(--lapis-hi); display: inline-block; }
+  .chip.twitch i { background: #b48cff; }
+  .chip.youtube i { background: #ff5a5f; }
+  .row { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+  .row input[type=email] {
+    flex: 1; min-width: 220px; background: var(--well); color: var(--text);
+    font-size: 1rem; padding: 13px 16px; outline: 0;
+    border: 4px solid; border-color: var(--edge-lo) var(--edge-hi) var(--edge-hi) var(--edge-lo);
+  }
+  .row input[type=email]:focus { box-shadow: 0 0 0 3px var(--lapis); }
+  .consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; font-size: .85rem; color: var(--muted); }
+  .consent input { margin-top: 4px; accent-color: var(--lapis); }
+  .spinner {
+    width: 16px; height: 16px; border: 3px solid var(--edge-hi); border-top-color: var(--gold);
+    border-radius: 0; animation: spin .8s steps(8) infinite; display: inline-block; vertical-align: -3px; margin-right: 10px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .scroll-cue {
+    position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%);
+    color: var(--muted); display: block; padding: 8px;
+  }
+  .scroll-cue:hover { color: var(--text); }
+
+  /* ---------- Sections ---------- */
+  section.block { max-width: 960px; margin: 0 auto; padding: 120px 24px 0; }
+  section h2.title {
+    font-family: var(--display); font-weight: 900;
+    font-size: clamp(1.9rem, 4.5vw, 2.8rem); letter-spacing: -.04em; line-height: 1.1;
+    margin-bottom: 14px;
+  }
+  .lead { color: var(--muted); max-width: 58ch; font-size: 1.05rem; }
+
+  /* ---------- Methods table (split-timer style) ---------- */
+  .splits {
+    margin-top: 36px; background: var(--slab);
+    border: 4px solid; border-color: var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);
+    box-shadow: 8px 8px 0 rgba(0,0,0,.5);
+  }
+  .split {
+    display: grid; grid-template-columns: 230px 1fr auto; gap: 24px; align-items: center;
+    padding: 18px 22px; text-decoration: none; color: var(--text);
+    border-top: 2px solid var(--edge-lo);
+  }
+  .split:first-child { border-top: 0; }
+  .split h3 { font-family: var(--display); font-size: 1rem; letter-spacing: -.02em; font-weight: 900; }
+  .split p { color: var(--muted); font-size: .93rem; }
+  .split .go { font-family: var(--mono); font-size: .8rem; color: var(--muted); white-space: nowrap; }
+  a.split:hover { background: var(--slab-2); }
+  a.split:hover .go { color: var(--gold); }
+  .split.add { background: var(--well); }
+  .split.add:hover { background: var(--slab-2); }
+
+  .disclaimer {
+    margin-top: 56px; max-width: 62ch;
+    border-left: 4px solid var(--gold); padding: 2px 0 2px 22px;
+  }
+  .disclaimer h3 { font-family: var(--display); font-size: 1.15rem; letter-spacing: -.02em; margin-bottom: 6px; }
+  .disclaimer p { color: var(--muted); }
+  .disclaimer p b { color: var(--text); }
+
+  .faq { margin-top: 32px; border-top: 2px solid var(--edge-lo); }
+  details { border-bottom: 2px solid var(--edge-lo); padding: 18px 4px; }
+  summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; font-family: var(--mono); color: var(--gold); font-size: 1.3rem; line-height: 1; }
+  details[open] summary::after { content: "–"; }
+  details p { color: var(--muted); margin-top: 10px; max-width: 62ch; font-size: .95rem; }
+
+  footer {
+    max-width: 960px; margin: 120px auto 0; padding: 28px 24px 48px;
+    border-top: 2px solid var(--edge-lo); color: var(--muted); font-size: .85rem;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+
+  @media (max-width: 700px) {
+    .split { grid-template-columns: 1fr; gap: 6px; }
+    .split .go { margin-top: 4px; }
+  }
+  @media (max-width: 560px) {
+    .search { flex-wrap: wrap; padding: 8px 12px 12px; }
+    .search input { flex-basis: 100%; }
+    .search .btn { width: 100%; }
+    nav { padding: 16px; }
+    .search-wrap { padding-right: 10px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <nav>
+    <a class="brand" href="/"><span class="logo"></span>MCSR-Checker</a>
+  </nav>
+
+  <h1>Is that run legit?</h1>
+
+  <div class="search-wrap">
+    <form id="searchForm" novalidate>
+      <div class="search" id="searchBox">
+        <input id="urlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false"
+               placeholder="Paste a YouTube or Twitch link" aria-label="Video link">
+        <button class="btn" id="goBtn" type="submit">Verify</button>
+      </div>
+    </form>
+    <p class="error" id="error" role="alert"></p>
+
+    <!-- Checking -->
+    <div class="panel" id="pChecking">
+      <p><span class="spinner"></span>Checking whether this run has already been reviewed…</p>
+    </div>
+
+    <!-- Not reviewed yet: ask for email -->
+    <div class="panel" id="pEmail">
+      <span class="chip" id="vidChip"><i></i><span id="vidLabel"></span></span>
+      <h2>This run hasn't been reviewed yet</h2>
+      <p>Review can take <b>up to several days</b>. Leave your email and we'll notify you the moment it's done. We'll send a confirmation link first, and the run only enters the queue after you confirm it.</p>
+      <form id="emailForm" novalidate>
+        <div class="row">
+          <input type="email" id="emailInput" placeholder="you@example.com" autocomplete="email" aria-label="Email address" required>
+          <button class="btn" id="emailBtn" type="submit">Notify me</button>
+        </div>
+        <label class="consent">
+          <input type="checkbox" id="consent">
+          <span>I agree to be emailed about this run's result. Your address is used for nothing else.</span>
+        </label>
+        <p class="error" id="emailError" role="alert"></p>
+      </form>
+      <div class="row" style="margin-top:6px"><button class="btn ghost" id="cancelBtn" type="button">Use a different link</button></div>
+    </div>
+
+    <!-- Verify email -->
+    <div class="panel" id="pSent">
+      <h2>Check your inbox</h2>
+      <p>We sent a confirmation link to <b id="sentTo"></b>. Your run is <b>not queued yet</b>. Click the link in that email to confirm and get in line. Nothing is processed until then.</p>
+      <div class="row"><button class="btn ghost" id="againBtn" type="button">Submit another run</button></div>
+    </div>
+
+    <!-- Already reviewed -->
+    <div class="panel" id="pFound">
+      <h2>This run has already been reviewed</h2>
+      <p>Taking you to the results…</p>
+    </div>
+  </div>
+
+  <a class="scroll-cue" href="#methods" aria-label="Scroll to verification methods">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"><path d="m5 9 7 7 7-7"/></svg>
+  </a>
+</header>
+
+<main>
+  <section class="block" id="methods">
+    <h2 class="title">Public verification methods</h2>
+    <p class="lead">These are the checks we're open about, and every one of them is public. Our review combines them with others.</p>
+
+    <div class="splits">
+      <a class="split" href="https://github.com/YOUR-ORG/YOUR-REPO" target="_blank" rel="noopener">
+        <h3>Continuous footage</h3><p>Unbroken gameplay with no suspicious cuts, splices or edits.</p><span class="go">View on GitHub</span>
+      </a>
+      <a class="split" href="https://github.com/YOUR-ORG/YOUR-REPO" target="_blank" rel="noopener">
+        <h3>Seed &amp; world consistency</h3><p>Structure positions, terrain and loot match the claimed seed and version.</p><span class="go">View on GitHub</span>
+      </a>
+      <a class="split" href="https://github.com/YOUR-ORG/YOUR-REPO" target="_blank" rel="noopener">
+        <h3>RNG plausibility</h3><p>Drop rates and barter outcomes are weighed against what's statistically plausible.</p><span class="go">View on GitHub</span>
+      </a>
+      <a class="split" href="https://github.com/YOUR-ORG/YOUR-REPO" target="_blank" rel="noopener">
+        <h3>Timer &amp; rules</h3><p>The timer, version and category rules all line up with the run submitted.</p><span class="go">View on GitHub</span>
+      </a>
+      <a class="split" href="https://github.com/YOUR-ORG/YOUR-REPO" target="_blank" rel="noopener">
+        <h3>Movement &amp; input review</h3><p>Movement and camera behavior is checked for anything a human couldn't do.</p><span class="go">View on GitHub</span>
+      </a>
+      <a class="split" href="https://github.com/YOUR-ORG/YOUR-REPO" target="_blank" rel="noopener">
+        <h3>Client &amp; mod integrity</h3><p>Signs of unapproved mods or modified clients are looked for.</p><span class="go">View on GitHub</span>
+      </a>
+      <a class="split add" href="/submitVerificationMethod">
+        <h3>Missing a check?</h3><p>Suggest a verification method for the public list.</p><span class="go">Submit a method</span>
+      </a>
+    </div>
+
+    <div class="disclaimer">
+      <h3>Some methods stay private</h3>
+      <p>Not every verification method is listed here. <b>That's intentional.</b> Publishing every check would hand cheaters a checklist to beat. Keeping part of the process private lets us stay one step ahead. Legitimate runs have nothing to fear from it.</p>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2 class="title">Good to know</h2>
+    <div class="faq">
+      <details><summary>How long does it take?</summary><p>Usually a few days, and sometimes longer when the queue is busy or the run is long. You'll get an email the moment the result is ready, so there's no need to keep checking.</p></details>
+      <details><summary>Is it 100% accurate?</summary><p>No. No verification process is perfect. A pass means we found no evidence of cheating, not that cheating is impossible. A flag means we found evidence worth acting on, and the report shows what it was.</p></details>
+      <details><summary>My run was rejected but it's legit. What now?</summary><p>Your result email explains what was flagged. If you think it's wrong, submit an appeal with anything that backs up your run, such as unedited raw footage, your game settings or your mod list. A person will take another look.</p><div class="row"><a class="btn" href="/appeal">Appeal this result</a></div></details>
+      <details><summary>Why do I have to confirm my email?</summary><p>Your run only joins the queue once you click the confirmation link. That keeps spam out and stops anyone from queueing runs with someone else's address. We use your email only to send you the result.</p></details>
+      <details><summary>What if my run was already reviewed?</summary><p>You'll go straight to its report page, with no email and no waiting.</p></details>
+      <details><summary>Which links work?</summary><p>YouTube videos and Twitch VODs.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>© <span id="yr"></span> MCSR-Checker</span>
+  <span>Not affiliated with Mojang or Microsoft.</span>
+</footer>
+
+<script>
+/* =====================================================================
+   CONFIG
+   Set MOCK = false once your server implements the two endpoints below.
+
+   POST /api/check    body: { platform, id, url }
+        -> { reviewed: boolean, reportUrl?: string }
+
+   POST /api/submit   body: { platform, id, url, email }
+        -> { status: "pending_verification" }
+        (server emails a confirmation link; only queue the video once
+         that link is clicked)
+   ===================================================================== */
+const MOCK = true;
+
+const $ = (id) => document.getElementById(id);
+const panels = ["pChecking", "pEmail", "pSent", "pFound"];
+let current = null; // { platform, id, url }
+
+$("yr").textContent = new Date().getFullYear();
+
+function showPanel(id) {
+  panels.forEach((p) => $(p).classList.toggle("show", p === id));
+}
+function setError(msg) {
+  $("error").textContent = msg || "";
+  $("searchBox").classList.toggle("invalid", !!msg);
+}
+
+/* ---------- URL parsing ---------- */
+function parseVideo(raw) {
+  let u;
+  try { u = new URL(raw.trim()); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol)) return null;
+  const host = u.hostname.replace(/^www\.|^m\./, "").toLowerCase();
+  const seg = u.pathname.split("/").filter(Boolean);
+  const idOk = (s) => /^[\w-]{6,}$/.test(s || "");
+
+  if (host === "youtu.be" && idOk(seg[0])) {
+    return { platform: "youtube", id: seg[0], url: u.href };
+  }
+  if (host === "youtube.com" || host === "music.youtube.com") {
+    if (u.pathname === "/watch" && idOk(u.searchParams.get("v"))) {
+      return { platform: "youtube", id: u.searchParams.get("v"), url: u.href };
+    }
+    if (["shorts", "live", "embed"].includes(seg[0]) && idOk(seg[1])) {
+      return { platform: "youtube", id: seg[1], url: u.href };
+    }
+  }
+  if (host === "twitch.tv") {
+    if (seg[0] === "videos" && /^\d+$/.test(seg[1] || "")) {
+      return { platform: "twitch", id: "v" + seg[1], url: u.href };
+    }
+    if (seg[1] === "clip" && idOk(seg[2])) {
+      return { platform: "twitch", id: "c" + seg[2], url: u.href };
+    }
+  }
+  if (host === "clips.twitch.tv" && idOk(seg[0])) {
+    return { platform: "twitch", id: "c" + seg[0], url: u.href };
+  }
+  return null;
+}
+
+/* ---------- API ---------- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function api(path, body) {
+  if (MOCK) {
+    await sleep(900);
+    if (path === "/api/check") return { reviewed: false };
+    if (path === "/api/submit") return { status: "pending_verification" };
+  }
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error("Server error " + res.status);
+  return res.json();
+}
+
+/* ---------- Search flow ---------- */
+$("searchForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  setError("");
+  const video = parseVideo($("urlInput").value);
+  if (!video) {
+    setError("That doesn't look like a YouTube or Twitch video link.");
+    return;
+  }
+  current = video;
+  $("goBtn").disabled = true;
+  showPanel("pChecking");
+  try {
+    const r = await api("/api/check", video);
+    if (r.reviewed) {
+      showPanel("pFound");
+      setTimeout(() => { window.location.href = r.reportUrl || `/run/${video.platform}/${video.id}`; }, 1200);
+      return;
+    }
+    $("vidChip").className = "chip " + video.platform;
+    $("vidLabel").textContent = (video.platform === "youtube" ? "YouTube" : "Twitch") + " · " + video.id;
+    showPanel("pEmail");
+    $("emailInput").focus();
+  } catch (err) {
+    showPanel(null);
+    setError("Couldn't reach the server. Please try again in a moment.");
+  } finally {
+    $("goBtn").disabled = false;
+  }
+});
+
+/* ---------- Email flow ---------- */
+$("emailForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("emailError").textContent = "";
+  const email = $("emailInput").value.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    $("emailError").textContent = "Please enter a valid email address.";
+    return;
+  }
+  if (!$("consent").checked) {
+    $("emailError").textContent = "Please tick the box so we can email you.";
+    return;
+  }
+  $("emailBtn").disabled = true;
+  try {
+    await api("/api/submit", { ...current, email });
+    $("sentTo").textContent = email;
+    showPanel("pSent");
+  } catch (err) {
+    $("emailError").textContent = "Something went wrong. Please try again.";
+  } finally {
+    $("emailBtn").disabled = false;
+  }
+});
+
+function reset() {
+  current = null;
+  $("urlInput").value = "";
+  $("emailInput").value = "";
+  $("consent").checked = false;
+  setError("");
+  showPanel(null);
+  $("urlInput").focus();
+}
+$("cancelBtn").addEventListener("click", reset);
+$("againBtn").addEventListener("click", reset);
+$("urlInput").addEventListener("input", () => setError(""));
+</script>
+</body>
+</html>
